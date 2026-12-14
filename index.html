@@ -93,14 +93,14 @@ $('tiles').innerHTML=tl.map(function(){return '<div class="tile"><b></b><span></
 [].slice.call($('tiles').children).forEach(function(el,i){el.firstChild.textContent=tl[i][0];el.lastChild.textContent=tl[i][1]});
 var ex=D.sample.filter(function(r){return r[4].indexOf('rebuilt')==0})[0];$('ex1').textContent=ex?ex[0]+': source '+ex[2]+' (rounded) became '+ex[3]+'.':'(no rebuilt example in this file)';
 ds(chart('c1','bar',0,{indexAxis:'y'}),Object.keys(D.status),[{data:Object.keys(D.status).map(function(k){return D.status[k]}),backgroundColor:['#4cc9a7','#ef6f6c','#ffc857']}]);
-function lang(){var m=$('sl').value,codes=Object.keys(D.before),sets=[];
+window.lang=lang;function lang(){var m=$('sl').value,codes=Object.keys(D.before),sets=[];
  if(m!=='after')sets.push({label:'Before',data:codes.map(function(c){return D.before[c]}),backgroundColor:'#ffc857'});
  if(m!=='before')sets.push({label:'After',data:codes.map(function(c){return D.after[c]}),backgroundColor:'#4cc9a7'});
  var c=chart('c2','bar',0,{plugins:{legend:{display:true,labels:{color:'#9db5c4'}}},scales:{y:{type:'logarithmic',min:1,title:{display:true,text:'books (log scale)'}}}});ds(c,codes,sets)}
-function log(){var t=$('tl');t.innerHTML='<tr><th>Step</th><th>Rows</th><th>What happened</th></tr>';
+window.log=log;function log(){var t=$('tl');t.innerHTML='<tr><th>Step</th><th>Rows</th><th>What happened</th></tr>';
  D.log.filter(function(r){return $('ss').value==='all'||(r.rows_affected>0&&!/checked/i.test(r.step))}).forEach(function(r){var tr=t.insertRow();td(tr,r.step);td(tr,Number(r.rows_affected).toLocaleString('en-US'),'n');td(tr,r.note)})}
 var sx=$('sx');function fillSx(){sx.innerHTML='<option value="">All results</option>';Object.keys(D.status).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=k;sx.appendChild(o)})}
-function exs(){var t=$('tx');t.innerHTML='<tr><th>Title</th><th>ISBN-10 (source)</th><th>ISBN-13 (source, rounded)</th><th>ISBN-13 (cleaned)</th><th>Result</th></tr>';
+window.exs=exs;function exs(){var t=$('tx');t.innerHTML='<tr><th>Title</th><th>ISBN-10 (source)</th><th>ISBN-13 (source, rounded)</th><th>ISBN-13 (cleaned)</th><th>Result</th></tr>';
  D.sample.filter(function(r){return !sx.value||r[4]===sx.value}).forEach(function(r){var tr=t.insertRow();r.forEach(function(x){td(tr,x===''?'(blank)':x)})})}
 fillSx();lang();log();exs()}
 
