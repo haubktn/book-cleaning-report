@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book data cleaning report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0f2a3d;--panel:#173b54;--fg:#eef4f7;--mut:#9db5c4;--acc:#4cc9a7;--acc2:#ffc857;--grid:#24506c;--bad:#ef6f6c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 Poppins,system-ui,sans-serif;margin:0;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+.w{max-width:1150px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.15;font-weight:700;text-wrap:balance;margin:0}
+.sub{color:var(--mut);font-size:13px;margin:6px 0 0}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.tag{background:var(--acc2);color:#0f2a3d;font-weight:600;font-size:13px;padding:7px 14px;border-radius:8px;white-space:nowrap}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.ctl label{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:12px;min-width:150px;flex:1 1 150px}
+select{background:var(--panel);color:var(--fg);border:1px solid var(--grid);border-radius:8px;padding:9px 10px;font:inherit;min-width:0;width:100%}
+select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.tile{background:var(--panel);padding:16px 18px;border-radius:6px;min-width:0}
+.tile b{display:block;font-size:28px;line-height:1.15;color:var(--acc);font-weight:700;overflow-wrap:anywhere}
+.tile span{color:var(--mut);font-size:13px}
+.card{background:var(--panel);padding:14px 16px;border-radius:6px;min-width:0}
+.card h2{font-size:15px;font-weight:600;margin:0 0 8px}
+.card p{margin:6px 0;font-size:14px}
+.cv{position:relative;height:270px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.row{grid-template-columns:1fr}}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--mut);font-weight:600;white-space:nowrap}
+td.n{text-align:right;white-space:nowrap;color:var(--acc)}
+.note{color:var(--mut);font-size:12px}
+.drop{border:2px dashed var(--grid);border-radius:8px;padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel)}
+.drop.on{border-color:var(--acc);background:#1d4a66}
+.drop p{margin:0;font-size:14px;flex:1 1 260px}
+.btn{background:var(--acc);color:#0f2a3d;border:0;border-radius:8px;padding:9px 16px;font:600 14px Poppins,system-ui,sans-serif;cursor:pointer}
+.btn.alt{background:transparent;color:var(--fg);border:1px solid var(--grid)}
+.btn:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.msg{font-size:13px;color:var(--acc2);min-height:1em;margin:0}
+code{background:#0f2a3d;border-radius:4px;padding:1px 6px;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="w">
+<div class="top"><div><h1>Book Data Cleaning: Quality Report</h1><p class="sub">Public data: goodbooks-10k (10,000 books) · Python (Pandas) · every change logged · interactive page in HTML and JavaScript</p></div><span class="tag">SAMPLE PROJECT</span></div>
+<div class="drop" id="drop"><p><b>Drop your own CSV here.</b> It is checked in your browser only and never uploaded. Works with a raw goodbooks-10k <code>books.csv</code> (columns <code>isbn</code>, <code>isbn13</code>, <code>language_code</code>, <code>original_publication_year</code>).</p><button class="btn" id="pick" type="button">Choose CSV</button><button class="btn alt" id="reset" type="button">Use sample report</button><input id="file" type="file" accept=".csv,text/csv" hidden></div><p class="msg" id="msg" role="status"></p>
+<div class="tiles" id="tiles"></div>
+<div class="card"><h2>What was wrong with the ISBN-13 column, and how it was fixed</h2>
+<p>The source file stores ISBN-13 as a number rounded to 12 significant digits, so the last digits are lost. Example: <code id="ex1"></code></p>
+<p>Where a valid ISBN-10 exists, the ISBN-13 was rebuilt from it and checked against the rounded source value. Where it could not be rebuilt, the value was left blank instead of guessed.</p></div>
+<div class="row"><div class="card"><h2>ISBN-13 result (number of books)</h2><div class="cv"><canvas id="c1" role="img" aria-label="ISBN-13 status"></canvas></div></div>
+<div class="card"><div class="ctl" style="margin-bottom:8px"><label>Language codes<select id="sl"><option value="both">Before and after</option><option value="before">Before only</option><option value="after">After only</option></select></label></div><h2>Language codes (number of books)</h2><div class="cv"><canvas id="c2" role="img" aria-label="Language codes before and after"></canvas></div></div></div>
+<div class="card"><div class="ctl" style="margin-bottom:8px"><label>Show steps<select id="ss"><option value="all">All steps</option><option value="chg">Only steps that changed data</option></select></label></div><h2>Cleaning log</h2><div class="tw"><table id="tl"></table></div></div>
+<div class="card"><div class="ctl" style="margin-bottom:8px"><label>Example rows<select id="sx"><option value="">All results</option></select></label></div><h2>ISBN-13 examples, before and after</h2><div class="tw"><table id="tx"></table></div></div>
+<p class="note">Source: goodbooks-10k, books.csv (Goodreads data; check the repository LICENSE before reuse). Nothing was guessed: missing values are marked or left blank, and no rows were dropped.</p>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+Chart.defaults.color='#9db5c4';Chart.defaults.font.family='Poppins, system-ui, sans-serif';Chart.defaults.borderColor='#24506c';
+
+function parseCSV(t){t=t.replace(/^﻿/,'');var first=t.split(/\r?\n/,1)[0],best=',',bc=0;[',',';','\t','|'].forEach(function(d){var c=first.split(d).length;if(c>bc){bc=c;best=d}});
+ var rows=[],row=[],f='',q=false,i=0,n=t.length;
+ for(;i<n;i++){var ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch==='"')q=true;else if(ch===best){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}else f+=ch}
+ if(f!==''||row.length){row.push(f);rows.push(row)}
+ var h=rows.shift().map(function(x){return x.trim().toLowerCase()});return {h:h,rows:rows}}
+function col(h,names){for(var i=0;i<names.length;i++){var k=h.indexOf(names[i]);if(k>=0)return k}return -1}
+function setupDrop(onText,what){var z=$('drop'),inp=$('file'),msg=$('msg');
+ function go(file){if(!file)return;msg.textContent='Reading '+file.name+'...';var r=new FileReader();r.onload=function(){try{var m=onText(String(r.result),file.name);msg.textContent=m||''}catch(e){msg.textContent='Could not use this file: '+e.message}};r.onerror=function(){msg.textContent='Could not read the file.'};r.readAsText(file)}
+ z.addEventListener('dragover',function(e){e.preventDefault();z.classList.add('on')});
+ z.addEventListener('dragleave',function(){z.classList.remove('on')});
+ z.addEventListener('drop',function(e){e.preventDefault();z.classList.remove('on');go(e.dataTransfer.files[0])});
+ $('pick').onclick=function(){inp.click()};inp.onchange=function(){go(inp.files[0]);inp.value=''};
+ $('reset').onclick=function(){onText(null);msg.textContent='Sample data restored.'}}
+var charts={};
+function chart(id,type,colors,o){if(charts[id])charts[id].destroy();
+ charts[id]=new Chart($(id),{type:type,data:{labels:[],datasets:[]},options:Object.assign({responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},animation:{duration:200}},o||{})});return charts[id]}
+function ds(c,labels,sets){c.data.labels=labels;c.data.datasets=sets;c.update()}
+function fmt(x,dp){if(x==null||!isFinite(x))return 'n/a';return x.toLocaleString('en-US',{maximumFractionDigits:dp==null?(Math.abs(x)>=100?0:2):dp})}
+function compact(x){if(x>=1e6)return (x/1e6).toFixed(1)+'M';if(x>=1e3)return (x/1e3).toFixed(0)+'K';return String(x)}
+function median(a){if(!a.length)return NaN;a=a.slice().sort(function(x,y){return x-y});var m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2}
+var D={"log":[{"step":"ISBN-13 rebuilt from ISBN-10 and verified","rows_affected":9238,"note":"Source stores ISBN-13 as rounded numbers; rebuilt value agrees with the source within rounding"},{"step":"ISBN-13 not recoverable, left blank","rows_affected":177,"note":"Last digits lost in the source and no valid ISBN-10 to rebuild from"},{"step":"ISBN-13 missing in source","rows_affected":585,"note":"Left blank, not guessed"},{"step":"Publication year missing","rows_affected":21,"note":"Left blank, not guessed"},{"step":"Language codes: en-US/GB/CA merged into eng","rows_affected":2385,"note":"Region kept in a new column language_region"},{"step":"Language missing set to unknown","rows_affected":1084,"note":"Marked, not guessed"},{"step":"Authors split","rows_affected":10000,"note":"Added first_author and author_count"},{"step":"Duplicate title + authors (checked)","rows_affected":0,"note":"None found, nothing removed"},{"step":"Rows sharing a title with another book","rows_affected":69,"note":"Kept: different books share a title"},{"step":"Star counts vs work_ratings_count mismatch","rows_affected":0,"note":"Checked, kept as provided"},{"step":"Average rating differs from star counts by >0.05","rows_affected":0,"note":"Checked, kept as provided"}],"before":{"eng":6341,"en-US":2070,"en-GB":257,"en-CA":58,"(missing)":1084,"unknown":0,"ara":64,"fre":25,"ind":21,"spa":20,"ger":13},"after":{"eng":8726,"en-US":0,"en-GB":0,"en-CA":0,"(missing)":0,"unknown":1084,"ara":64,"fre":25,"ind":21,"spa":20,"ger":13},"status":{"rebuilt from ISBN-10 and verified":9238,"missing in source":585,"rounded in source, not recoverable":177},"sample":[["The Hunger Games (The Hunger Games, #1)","0439023483","9.78043902348e+12","9780439023481","rebuilt from ISBN-10 and verified"],["Harry Potter and the Sorcerer's Stone (Harry Potter, #1)","0439554934","9.78043955493e+12","9780439554930","rebuilt from ISBN-10 and verified"],["Twilight (Twilight, #1)","0316015849","9.78031601584e+12","9780316015844","rebuilt from ISBN-10 and verified"],["To Kill a Mockingbird","0061120081","9.78006112008e+12","9780061120084","rebuilt from ISBN-10 and verified"],["The Great Gatsby","0743273567","9.78074327356e+12","9780743273565","rebuilt from ISBN-10 and verified"],["The Fault in Our Stars","0525478817","9.78052547881e+12","9780525478812","rebuilt from ISBN-10 and verified"],["How to Win Friends and Influence People","","9.78067172365e+12","","rounded in source, not recoverable"],["Nights in Rodanthe","0446612707","9.78055381395e+12","","rounded in source, not recoverable"],["Watchers","","9.7804251888e+12","","rounded in source, not recoverable"],["Bossypants","","","","missing in source"]],"n":10000,"nb":26,"na":23,"gaps":{"isbn13_before":585,"isbn13_after":762,"language":1084,"year":21}};
+function td(tr,t,c){var x=tr.insertCell();x.textContent=t;if(c)x.className=c}
+function render(){
+var tl=[[D.n.toLocaleString('en-US'),'rows in and out, none dropped'],[(D.status['rebuilt from ISBN-10 and verified']||0).toLocaleString('en-US'),'ISBN-13 values rebuilt and verified'],[D.nb+' to '+D.na,'distinct language codes'],[(D.gaps.isbn13_after+D.gaps.language+D.gaps.year).toLocaleString('en-US'),'gaps left blank or flagged']];
+$('tiles').innerHTML=tl.map(function(){return '<div class="tile"><b></b><span></span></div>'}).join('');
+[].slice.call($('tiles').children).forEach(function(el,i){el.firstChild.textContent=tl[i][0];el.lastChild.textContent=tl[i][1]});
+var ex=D.sample.filter(function(r){return r[4].indexOf('rebuilt')==0})[0];$('ex1').textContent=ex?ex[0]+': source '+ex[2]+' (rounded) became '+ex[3]+'.':'(no rebuilt example in this file)';
+ds(chart('c1','bar',0,{indexAxis:'y'}),Object.keys(D.status),[{data:Object.keys(D.status).map(function(k){return D.status[k]}),backgroundColor:['#4cc9a7','#ef6f6c','#ffc857']}]);
+function lang(){var m=$('sl').value,codes=Object.keys(D.before),sets=[];
+ if(m!=='after')sets.push({label:'Before',data:codes.map(function(c){return D.before[c]}),backgroundColor:'#ffc857'});
+ if(m!=='before')sets.push({label:'After',data:codes.map(function(c){return D.after[c]}),backgroundColor:'#4cc9a7'});
+ var c=chart('c2','bar',0,{plugins:{legend:{display:true,labels:{color:'#9db5c4'}}},scales:{y:{type:'logarithmic',min:1,title:{display:true,text:'books (log scale)'}}}});ds(c,codes,sets)}
+function log(){var t=$('tl');t.innerHTML='<tr><th>Step</th><th>Rows</th><th>What happened</th></tr>';
+ D.log.filter(function(r){return $('ss').value==='all'||(r.rows_affected>0&&!/checked/i.test(r.step))}).forEach(function(r){var tr=t.insertRow();td(tr,r.step);td(tr,Number(r.rows_affected).toLocaleString('en-US'),'n');td(tr,r.note)})}
+var sx=$('sx');function fillSx(){sx.innerHTML='<option value="">All results</option>';Object.keys(D.status).forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=k;sx.appendChild(o)})}
+function exs(){var t=$('tx');t.innerHTML='<tr><th>Title</th><th>ISBN-10 (source)</th><th>ISBN-13 (source, rounded)</th><th>ISBN-13 (cleaned)</th><th>Result</th></tr>';
+ D.sample.filter(function(r){return !sx.value||r[4]===sx.value}).forEach(function(r){var tr=t.insertRow();r.forEach(function(x){td(tr,x===''?'(blank)':x)})})}
+fillSx();lang();log();exs()}
+
+var D0=D;
+function chk13(f){var s=0;for(var i=0;i<12;i++)s+=(+f[i])*(i%2?3:1);return (10-s%10)%10}
+function valid10(t){if(!/^\d{9}[\dXx]$/.test(t))return false;var s=0;for(var i=0;i<10;i++){var c=t[i]==='X'||t[i]==='x'?10:+t[i];s+=c*(10-i)}return s%11===0}
+function fromCSV(text,name){var p=parseCSV(text),h=p.h,i10=col(h,['isbn']),i13=col(h,['isbn13']),il=col(h,['language_code','language']),iy=col(h,['original_publication_year','year']),it=col(h,['title','original_title']);
+ if(i13<0)throw new Error('needs an isbn13 column');
+ var st={},c=0,sample=[],bef={},aft={},gl=0,gy=0,reb=0,nr=0,ms=0,en=0,ex=[0,0,0];
+ p.rows.forEach(function(r){c++;
+  var src=(r[i13]||'').trim(),t=i10>=0?(r[i10]||'').trim():'',status,clean='';
+  if(!src){status='missing in source';ms++}
+  else{t=t.replace(/\.0$/,'');if(t&&/^\d+$/.test(t))t=('0000000000'+t).slice(-10);
+   if(valid10(t)){var rb='978'+t.slice(0,9);rb+=chk13(rb);if(Math.abs(Number(rb)-Number(src))<=10){status='rebuilt from ISBN-10 and verified';clean=rb;reb++}else{status='rounded in source, not recoverable';nr++}}
+   else{status='rounded in source, not recoverable';nr++}}
+  st[status]=(st[status]||0)+1;
+  var k=status.indexOf('rebuilt')==0?0:status.indexOf('rounded')==0?1:2;
+  if(ex[k]<(k==0?6:k==1?3:1)){ex[k]++;sample.push([it>=0?(r[it]||'').slice(0,60):'row '+c,t,src,clean,status])}
+  var l=il>=0?(r[il]||'').trim():'';var lb=l||'(missing)';bef[lb]=(bef[lb]||0)+1;
+  var la=l?(/^en-/i.test(l)?'eng':l):'unknown';if(/^en-/i.test(l))en++;if(!l)gl++;aft[la]=(aft[la]||0)+1;
+  if(iy>=0&&!(r[iy]||'').trim())gy++});
+ if(!c)throw new Error('no rows');
+ var top=function(o,n){return Object.keys(o).sort(function(a,b){return o[b]-o[a]}).slice(0,n)};
+ var codes=top(bef,11).concat(top(aft,11)).filter(function(v,i,a){return a.indexOf(v)===i}).slice(0,12);
+ var B={},A={};codes.forEach(function(k){B[k]=bef[k]||0;A[k]=aft[k]||0});
+ var L=[{step:'ISBN-13 rebuilt from ISBN-10 and verified',rows_affected:reb,note:'Source stores ISBN-13 as rounded numbers; rebuilt value agrees with the source within rounding'},
+  {step:'ISBN-13 not recoverable, left blank',rows_affected:nr,note:'Last digits lost in the source and no valid ISBN-10 to rebuild from'},
+  {step:'ISBN-13 missing in source',rows_affected:ms,note:'Left blank, not guessed'},
+  {step:'Publication year missing',rows_affected:gy,note:'Left blank, not guessed'},
+  {step:'Language codes en-* merged into eng',rows_affected:en,note:'Region can be kept in a new column'},
+  {step:'Language missing set to unknown',rows_affected:gl,note:'Marked, not guessed'}];
+ D={log:L,before:B,after:A,status:st,sample:sample,gaps:{isbn13_after:nr+ms,language:gl,year:gy},n:c,nb:Object.keys(bef).length,na:Object.keys(aft).length};
+ render();return name+': '+c.toLocaleString('en-US')+' rows checked.'}
+setupDrop(function(t,n){if(t===null){D=D0;render();return}return fromCSV(t,n)});
+$('sl').onchange=function(){lang()};$('ss').onchange=function(){log()};sx.onchange=function(){exs()};render();
+</script>
+
+</body>
+</html>
